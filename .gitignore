@@ -16,3 +16,12 @@ data/*.db
 .vscode/
 .idea/
 .DS_Store
+
+# Android build artifacts
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
+*.aab
+
