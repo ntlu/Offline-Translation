@@ -1,0 +1,130 @@
+{
+  "translation": {
+    "nllb-200-600m-int8": {
+      "name": "NLLB-200 Distilled 600M (CTranslate2 INT8)",
+      "type": "huggingface_snapshot",
+      "repo_id": "JustFrederik/nllb-200-distilled-600M-ct2-int8",
+      "local_dir": "model-packages/translation/nllb-200-600m-int8",
+      "languages": ["vi", "en", "zh", "km"],
+      "lang_codes": {
+        "vi": "vie_Latn",
+        "en": "eng_Latn",
+        "zh": "zho_Hans",
+        "km": "khm_Khmr"
+      },
+      "license": "CC-BY-NC-4.0",
+      "commercial_ok": false,
+      "notes": "Chất lượng VI<->KM và VI<->ZH tốt nhất trong nhóm model nhẹ (~620MB). Chỉ dùng nội bộ / nghiên cứu."
+    },
+    "m2m100-418m-int8": {
+      "name": "M2M100 418M (CTranslate2 INT8)",
+      "type": "huggingface_snapshot",
+      "repo_id": "jncraton/m2m100_418M-ct2-int8",
+      "local_dir": "model-packages/translation/m2m100-418m-int8",
+      "languages": ["vi", "en", "zh", "km"],
+      "lang_codes": {
+        "vi": "vi",
+        "en": "en",
+        "zh": "zh",
+        "km": "km"
+      },
+      "license": "MIT",
+      "commercial_ok": true,
+      "notes": "Giấy phép MIT (dùng thương mại được), nhẹ (~480MB), dịch trực tiếp 4 ngôn ngữ. Cần đánh giá chất lượng VI<->KM."
+    }
+  },
+  "stt": {
+    "zipformer-vi-30m": {
+      "name": "Sherpa-ONNX Zipformer Vietnamese 30M (6000h, INT8)",
+      "type": "tar_bz2",
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-zipformer-vi-30M-int8-2026-02-09.tar.bz2",
+      "local_dir": "model-packages/stt",
+      "extracted_folder": "sherpa-onnx-zipformer-vi-30M-int8-2026-02-09",
+      "languages": ["vi"],
+      "license": "Apache-2.0 / MIT",
+      "commercial_ok": true,
+      "notes": "Model chuyên biệt tiếng Việt huấn luyện trên 6000h, siêu nhẹ (~26MB), cực chuẩn dấu thanh và nhanh gấp 10 lần Whisper."
+    },
+    "whisper-small-onnx": {
+      "name": "Sherpa-ONNX Whisper Small (INT8/FP32)",
+      "type": "tar_bz2",
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-small.tar.bz2",
+      "local_dir": "model-packages/stt",
+      "extracted_folder": "sherpa-onnx-whisper-small",
+      "languages": ["vi", "en", "zh", "km"],
+      "license": "MIT",
+      "commercial_ok": true,
+      "notes": "Nhận diện tiếng Việt, Trung, Anh chính xác hơn Whisper Base rõ rệt."
+    },
+    "whisper-base-onnx": {
+      "name": "Sherpa-ONNX Whisper Base (INT8/FP32)",
+      "type": "tar_bz2",
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-base.tar.bz2",
+      "local_dir": "model-packages/stt",
+      "extracted_folder": "sherpa-onnx-whisper-base",
+      "languages": ["vi", "en", "zh", "km"],
+      "license": "MIT",
+      "commercial_ok": true,
+      "notes": "Chạy trực tiếp qua Sherpa-ONNX trên cả PC và Android AAR."
+    },
+    "khmer-sota-asr-26m": {
+      "name": "Sota-ASR Khmer 26M (ONNX INT8)",
+      "type": "huggingface_files",
+      "repo_id": "muyleanging/Sota-ASR-Khmer-26M-ONNX",
+      "files": ["encoder.int8.onnx", "decoder.int8.onnx", "tokens.json"],
+      "local_dir": "model-packages/stt/khmer-sota-asr-26m",
+      "languages": ["km"],
+      "license": "Apache-2.0 (kiểm tra LICENSE trong repo)",
+      "commercial_ok": true,
+      "notes": "Model chuyên biệt nhẹ (~26M tham số) cho nhận diện tiếng Khmer."
+    }
+  },
+  "tts": {
+    "piper-vi": {
+      "name": "Piper VITS Vietnamese (vais1000-medium)",
+      "type": "tar_bz2",
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-vi_VN-vais1000-medium.tar.bz2",
+      "local_dir": "model-packages/tts",
+      "extracted_folder": "vits-piper-vi_VN-vais1000-medium",
+      "model_file": "vi_VN-vais1000-medium.onnx",
+      "language": "vi",
+      "license": "MIT / CC-BY (Piper voice)",
+      "commercial_ok": true
+    },
+    "piper-en": {
+      "name": "Piper VITS English (en_US-lessac-medium)",
+      "type": "tar_bz2",
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_US-lessac-medium.tar.bz2",
+      "local_dir": "model-packages/tts",
+      "extracted_folder": "vits-piper-en_US-lessac-medium",
+      "model_file": "en_US-lessac-medium.onnx",
+      "language": "en",
+      "license": "MIT (Piper voice)",
+      "commercial_ok": true
+    },
+    "piper-zh": {
+      "name": "Piper VITS Chinese (zh_CN-huayan-medium)",
+      "type": "tar_bz2",
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-zh_CN-huayan-medium.tar.bz2",
+      "local_dir": "model-packages/tts",
+      "extracted_folder": "vits-piper-zh_CN-huayan-medium",
+      "model_file": "zh_CN-huayan-medium.onnx",
+      "language": "zh",
+      "license": "MIT (Piper voice)",
+      "commercial_ok": true
+    },
+    "mms-khm": {
+      "name": "Meta MMS-TTS Khmer (ONNX)",
+      "type": "huggingface_files",
+      "repo_id": "willwade/mms-tts-multilingual-models-onnx",
+      "files": ["khm/model.onnx", "khm/tokens.txt"],
+      "local_dir": "model-packages/tts/mms-khm",
+      "extracted_folder": "khm",
+      "model_file": "model.onnx",
+      "language": "km",
+      "license": "CC-BY-NC-4.0",
+      "commercial_ok": false,
+      "notes": "Giọng đọc Khmer offline qua Sherpa-ONNX (~40MB). Chỉ dùng phi thương mại / nội bộ."
+    }
+  }
+}

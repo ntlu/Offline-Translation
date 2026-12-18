@@ -1,0 +1,18 @@
+# Python virtual environment & cache
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# AI model files (nặng >1GB — phân phối qua GitHub Releases, không commit vào Git)
+model-packages/
+release-packages/
+
+# Audio outputs & runtime SQLite DB (tự sinh lại khi chạy)
+outputs/*.wav
+data/*.db
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
