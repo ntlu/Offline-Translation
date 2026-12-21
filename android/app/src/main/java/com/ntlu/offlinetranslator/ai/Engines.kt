@@ -29,14 +29,18 @@ interface TranslationEngine {
 }
 
 /**
- * Kiến trúc Hybrid:
- * 1) Tra Từ điển SQLite offline trước (<1 ms, chính xác 100% câu ngắn & thuật ngữ).
- * 2) Nếu chưa có trong từ điển, chuyển sang Neural AI Engine (NLLB-200) từ gói đã tải trong filesDir/models/.
+ * Kiến trúc Hybrid v1.1.1:
+ * 1) Tra Từ điển SQLite offline trước cho cả đoạn hoặc từng câu (<1 ms).
+ * 2) Tách đoạn nhiều câu theo dấu (. ! ? ។ \n) để không bị sót vế.
+ * 3) Với cặp VI <-> KM chưa có trong từ điển, tự động dịch bắc cầu qua tiếng Anh (VI -> EN -> KM / KM -> EN -> VI)
+ *    bằng cùng 1 model NLLB-200 ONNX giúp tăng độ chính xác rõ rệt mà không tốn thêm dung lượng.
  */
 class HybridTranslationEngine(
     private val dictionary: DictionaryDbHelper,
     private val nllbOnnx: NllbOnnxTranslator,
 ) : TranslationEngine {
+
+    private val sentenceSplitRegex = Regex("(?<=[.!?。！？។\\n])\\s+")
 
     override suspend fun translate(
         text: String,
@@ -52,6 +56,7 @@ class HybridTranslationEngine(
             return@withContext TranslationOutput(cleaned, "info", "Cùng ngôn ngữ", 0.0)
         }
 
+        // 1. Thử khớp toàn bộ đoạn trong Từ điển SQLite trước
         if (useDictionary) {
             val hit = dictionary.lookup(cleaned, src.code, tgt.code)
             if (hit != null) {
@@ -74,12 +79,44 @@ class HybridTranslationEngine(
         }
 
         try {
-            val (translated, ms) = nllbOnnx.translate(cleaned, src, tgt)
+            val parts = cleaned.split(sentenceSplitRegex).map { it.trim() }.filter { it.isNotEmpty() }
+            val usePivotEn = (src == Language.VI && tgt == Language.KM) || (src == Language.KM && tgt == Language.VI)
+            val translatedParts = ArrayList<String>(parts.size)
+            var totalMs = 0.0
+            var usedAi = false
+
+            for (part in parts) {
+                if (useDictionary) {
+                    val partHit = dictionary.lookup(part, src.code, tgt.code)
+                    if (partHit != null) {
+                        translatedParts.add(partHit.translated)
+                        totalMs += partHit.elapsedMs
+                        continue
+                    }
+                }
+                usedAi = true
+                if (usePivotEn) {
+                    val (enText, ms1) = nllbOnnx.translate(part, src, Language.EN)
+                    val (finalText, ms2) = nllbOnnx.translate(enText, Language.EN, tgt)
+                    translatedParts.add(finalText)
+                    totalMs += (ms1 + ms2)
+                } else {
+                    val (finalText, ms) = nllbOnnx.translate(part, src, tgt)
+                    translatedParts.add(finalText)
+                    totalMs += ms
+                }
+            }
+
+            val joined = translatedParts.joinToString(" ").trim()
             TranslationOutput(
-                translatedText = translated,
-                source = "ai",
-                label = "NLLB-200 ONNX",
-                elapsedMs = ms,
+                translatedText = joined,
+                source = if (usedAi) "ai" else "dictionary",
+                label = when {
+                    !usedAi -> "SQLite"
+                    usePivotEn -> "NLLB-200 (EN-Pivot)"
+                    else -> "NLLB-200 ONNX"
+                },
+                elapsedMs = totalMs,
             )
         } catch (e: Exception) {
             TranslationOutput(

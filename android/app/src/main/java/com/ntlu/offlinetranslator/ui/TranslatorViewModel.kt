@@ -104,7 +104,8 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(isTranslating = true, outputMeta = "Đang dịch offline...") }
             val result = translator.translate(cur.inputText, cur.srcLang, cur.tgtLang, cur.useDictionaryFirst)
             val meta = if (result.elapsedMs > 0) {
-                "${result.label} · ${"%.2f".format(result.elapsedMs)} ms"
+                val msStr = if (result.elapsedMs < 10) "${"%.1f".format(result.elapsedMs)} ms" else "${result.elapsedMs.toInt()} ms"
+                "${result.label} · $msStr"
             } else {
                 result.label
             }
