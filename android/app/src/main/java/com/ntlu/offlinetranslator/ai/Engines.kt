@@ -35,7 +35,7 @@ interface TranslationEngine {
  */
 class HybridTranslationEngine(
     private val dictionary: DictionaryDbHelper,
-    private val modelManager: ModelManager,
+    private val nllbOnnx: NllbOnnxTranslator,
 ) : TranslationEngine {
 
     override suspend fun translate(
@@ -64,24 +64,31 @@ class HybridTranslationEngine(
             }
         }
 
-        val nllbInstalled = modelManager.isInstalled("translation-nllb-int8")
-        if (!nllbInstalled) {
+        if (!nllbOnnx.isInstalled()) {
             return@withContext TranslationOutput(
-                translatedText = "[Chưa tải gói AI NLLB-200]\nVào tab Models → tải 'translation-nllb-int8' để dịch câu tự do, hoặc thêm câu này vào Từ điển SQLite (tab History).",
+                translatedText = "[Chưa tải gói AI NLLB-200 Mobile]\nVào tab Models → tải 'translation-nllb-onnx-mobile' (627 MB) để dịch câu tự do 100% offline.",
                 source = "info",
                 label = "Cần tải model AI",
                 elapsedMs = 0.0,
             )
         }
 
-        // Hook sẵn sàng gắn CTranslate2 / ONNX NLLB-200 native JNI ở bước tích hợp NDK
-        val modelBin = File(modelManager.getModelDir("translation-nllb-int8"), "model.bin")
-        TranslationOutput(
-            translatedText = "[Gói NLLB-200 đã sẵn sàng tại ${modelBin.name} (${modelBin.length() / (1024 * 1024)} MB)]\nCần tích hợp thư viện native CTranslate2/ONNX JNI để chạy suy luận câu tự do trên thiết bị.",
-            source = "ai",
-            label = "NLLB-200 Ready",
-            elapsedMs = 0.0,
-        )
+        try {
+            val (translated, ms) = nllbOnnx.translate(cleaned, src, tgt)
+            TranslationOutput(
+                translatedText = translated,
+                source = "ai",
+                label = "NLLB-200 ONNX",
+                elapsedMs = ms,
+            )
+        } catch (e: Exception) {
+            TranslationOutput(
+                translatedText = "[Lỗi dịch AI]: ${e.message}",
+                source = "info",
+                label = "Lỗi suy luận",
+                elapsedMs = 0.0,
+            )
+        }
     }
 }
 

@@ -644,7 +644,13 @@ private fun HistoryAndDictScreen(state: UiState, vm: TranslatorViewModel) {
 
 @Composable
 private fun SettingsScreen(state: UiState, vm: TranslatorViewModel) {
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
         Text("Cài đặt ứng dụng Offline", color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         Surface(color = BgCard, shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, BorderCol)) {
             Row(
@@ -659,6 +665,65 @@ private fun SettingsScreen(state: UiState, vm: TranslatorViewModel) {
                 Switch(checked = state.useDictionaryFirst, onCheckedChange = vm::setUseDictionaryFirst)
             }
         }
+
+        // Thẻ kiểm tra & cập nhật phiên bản APK mới nhất từ GitHub Releases
+        Surface(color = BgCard, shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, BorderCol)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("Phiên bản ứng dụng", color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text("Hiện tại: v${state.appVersion}", color = TextMuted, fontSize = 12.sp)
+                    }
+                    PillBadge("v${state.appVersion}", GreenBg, GreenAccent)
+                }
+
+                if (state.updateStatusText.isNotBlank()) {
+                    Text(state.updateStatusText, color = BlueAccent, fontSize = 12.5.sp)
+                }
+
+                if (state.isDownloadingApk) {
+                    LinearProgressIndicator(
+                        progress = { state.apkDownloadProgress },
+                        color = GreenAccent,
+                        trackColor = Color(0xFF2C2C34),
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape)
+                    )
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = vm::checkAppUpdate,
+                        enabled = !state.isCheckingUpdate && !state.isDownloadingApk,
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF4F4F5), contentColor = Color(0xFF09090B)),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Default.SystemUpdate, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            if (state.isCheckingUpdate) "Đang kiểm tra..." else "Kiểm tra bản mới",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.5.sp
+                        )
+                    }
+
+                    if (state.latestRelease?.hasNewerVersion == true && !state.isDownloadingApk) {
+                        Button(
+                            onClick = vm::downloadAndInstallUpdate,
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(containerColor = GreenAccent, contentColor = Color(0xFF052E16)),
+                        ) {
+                            Text("Cập nhật", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                        }
+                    }
+                }
+            }
+        }
+
         Surface(color = BgCard, shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, BorderCol)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Nguồn tải gói Model (GitHub Releases)", color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)

@@ -3,10 +3,16 @@ package com.ntlu.offlinetranslator.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.ntlu.offlinetranslator.BuildConfig
+import com.ntlu.offlinetranslator.ai.AppReleaseInfo
+import com.ntlu.offlinetranslator.ai.AppUpdater
 import com.ntlu.offlinetranslator.ai.HybridTranslationEngine
 import com.ntlu.offlinetranslator.ai.LocalTtsEngine
 import com.ntlu.offlinetranslator.ai.ModelManager
+import com.ntlu.offlinetranslator.ai.NllbOnnxTranslator
 import com.ntlu.offlinetranslator.ai.PcmAudioRecorder
+import com.ntlu.offlinetranslator.ai.SherpaSttEngine
+import com.ntlu.offlinetranslator.ai.SherpaTtsEngine
 import com.ntlu.offlinetranslator.data.DictionaryDbHelper
 import com.ntlu.offlinetranslator.model.DictionaryEntry
 import com.ntlu.offlinetranslator.model.DownloadStatus
@@ -40,15 +46,25 @@ data class UiState(
     val dictQuery: String = "",
     val history: List<HistoryItem> = emptyList(),
     val toastMessage: String? = null,
+    val appVersion: String = BuildConfig.VERSION_NAME,
+    val isCheckingUpdate: Boolean = false,
+    val updateStatusText: String = "",
+    val latestRelease: AppReleaseInfo? = null,
+    val isDownloadingApk: Boolean = false,
+    val apkDownloadProgress: Float = 0f,
 )
 
 class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
 
     private val db = DictionaryDbHelper(app)
     val modelManager = ModelManager(app)
-    private val translator = HybridTranslationEngine(db, modelManager)
-    private val tts = LocalTtsEngine(app)
+    private val nllbOnnx = NllbOnnxTranslator(modelManager)
+    private val translator = HybridTranslationEngine(db, nllbOnnx)
+    private val sherpaTts = SherpaTtsEngine(modelManager)
+    private val sherpaStt = SherpaSttEngine(modelManager)
+    private val fallbackTts = LocalTtsEngine(app)
     private val recorder = PcmAudioRecorder(app)
+    private val updater = AppUpdater(app)
 
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -114,33 +130,113 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         val text = if (isTarget) cur.outputText else cur.inputText
         val lang = if (isTarget) cur.tgtLang else cur.srcLang
         if (text.isBlank()) return
-        tts.speak(text, lang) { err ->
-            _state.update { it.copy(toastMessage = err) }
+
+        if (sherpaTts.isInstalledFor(lang)) {
+            viewModelScope.launch {
+                try {
+                    sherpaTts.speak(text, lang)
+                } catch (e: Exception) {
+                    _state.update { it.copy(toastMessage = "Lỗi TTS Sherpa: ${e.message}") }
+                }
+            }
+        } else {
+            fallbackTts.speak(text, lang) { err ->
+                _state.update { it.copy(toastMessage = err) }
+            }
         }
     }
 
-    fun stopSpeaking() = tts.stop()
+    fun stopSpeaking() {
+        sherpaTts.stopPlayback()
+        fallbackTts.stop()
+    }
 
     fun toggleRecording() {
         if (recorder.isRecording) {
             val wav = recorder.stopAndSaveWav()
-            val hasSttVi = modelManager.isInstalled("stt-vi-zipformer")
-            val msg = if (wav != null) {
-                if (hasSttVi) {
-                    "Đã thu ${wav.length() / 1024} KB (16kHz PCM). Gói Zipformer đã sẵn sàng để gắn Sherpa-ONNX AAR."
-                } else {
-                    "Đã thu ${wav.length() / 1024} KB. Hãy vào tab Models tải 'stt-vi-zipformer' để nhận diện offline."
-                }
-            } else {
-                "Không có dữ liệu âm thanh."
+            _state.update { it.copy(isRecording = false, sttHint = "Đang nhận diện giọng nói offline...") }
+            if (wav == null) {
+                _state.update { it.copy(sttHint = "Không có dữ liệu âm thanh.") }
+                return
             }
-            _state.update { it.copy(isRecording = false, sttHint = msg) }
+            val lang = _state.value.srcLang
+            viewModelScope.launch {
+                try {
+                    val (recognized, ms) = sherpaStt.transcribeWav(wav, lang)
+                    if (recognized.isNotBlank()) {
+                        _state.update {
+                            it.copy(
+                                inputText = recognized,
+                                sttHint = "Nhận diện xong (${"%.0f".format(ms)} ms)",
+                            )
+                        }
+                        translate()
+                    } else {
+                        _state.update { it.copy(sttHint = "Không nghe rõ giọng nói, hãy thử lại.") }
+                    }
+                } catch (e: Exception) {
+                    _state.update { it.copy(sttHint = e.message ?: "Lỗi STT") }
+                }
+            }
         } else {
             val ok = recorder.start()
             if (ok) {
                 _state.update { it.copy(isRecording = true, sttHint = "Đang thu âm 16kHz... Bấm lại nút Mic để dừng.") }
             } else {
                 _state.update { it.copy(toastMessage = "Không mở được micro. Hãy cấp quyền ghi âm.") }
+            }
+        }
+    }
+
+    fun checkAppUpdate() {
+        viewModelScope.launch {
+            _state.update { it.copy(isCheckingUpdate = true, updateStatusText = "Đang kiểm tra trên GitHub Releases...", latestRelease = null) }
+            try {
+                val rel = updater.checkLatestRelease()
+                if (rel == null) {
+                    _state.update {
+                        it.copy(
+                            isCheckingUpdate = false,
+                            updateStatusText = "Chưa có bản phát hành APK nào trên GitHub Releases."
+                        )
+                    }
+                } else if (rel.hasNewerVersion) {
+                    _state.update {
+                        it.copy(
+                            isCheckingUpdate = false,
+                            latestRelease = rel,
+                            updateStatusText = "Có bản mới ${rel.tagName} (${"%.1f".format(rel.apkSizeMb)} MB)!"
+                        )
+                    }
+                } else {
+                    _state.update {
+                        it.copy(
+                            isCheckingUpdate = false,
+                            latestRelease = rel,
+                            updateStatusText = "Bạn đang dùng bản mới nhất (v${BuildConfig.VERSION_NAME})."
+                        )
+                    }
+                }
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(isCheckingUpdate = false, updateStatusText = "Lỗi kiểm tra: ${e.message}")
+                }
+            }
+        }
+    }
+
+    fun downloadAndInstallUpdate() {
+        val rel = _state.value.latestRelease ?: return
+        viewModelScope.launch {
+            _state.update { it.copy(isDownloadingApk = true, apkDownloadProgress = 0f, updateStatusText = "Đang tải ${rel.apkName}...") }
+            try {
+                val apkFile = updater.downloadApk(rel) { p ->
+                    _state.update { it.copy(apkDownloadProgress = p) }
+                }
+                _state.update { it.copy(isDownloadingApk = false, apkDownloadProgress = 1f, updateStatusText = "Tải xong! Đang mở trình cài đặt...") }
+                updater.launchInstaller(apkFile)
+            } catch (e: Exception) {
+                _state.update { it.copy(isDownloadingApk = false, updateStatusText = "Lỗi tải APK: ${e.message}") }
             }
         }
     }
@@ -259,6 +355,9 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         super.onCleared()
-        tts.release()
+        sherpaTts.release()
+        sherpaStt.release()
+        nllbOnnx.release()
+        fallbackTts.release()
     }
 }

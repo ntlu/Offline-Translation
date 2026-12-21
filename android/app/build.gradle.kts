@@ -12,12 +12,17 @@ android {
         applicationId = "com.ntlu.offlinetranslator"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0-mvp"
+        versionCode = 2
+        versionName = "1.1.0"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
     }
 
     buildTypes {
@@ -37,8 +42,12 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
-    buildFeatures {
-        compose = true
+
+    packaging {
+        jniLibs {
+            pickFirsts += "**/libonnxruntime.so"
+            pickFirsts += "**/libonnxruntime4j_jni.so"
+        }
     }
 }
 
@@ -64,4 +73,8 @@ dependencies {
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+
+    // Native AI engines: đặt onnxruntime-android trước để pickFirsts lấy bản 1.22.0 mới nhất
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
+    implementation(files("libs/sherpa-onnx-1.13.8.aar"))
 }
